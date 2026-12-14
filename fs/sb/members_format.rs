@@ -75,6 +75,7 @@ pub struct Member {
      * the allocation path.
      */
     pub failure_domain: FailureDomain,
+    pub target_nbuckets: Le64 /* target device size */
 }
 
 /// A failure domain's name: NUL padded, so equal names compare equal - and

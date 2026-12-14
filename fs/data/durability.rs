@@ -265,7 +265,7 @@ pub trait BkeyVDurability: BkeyV {
             }
 
             ret.acct = ret.acct.wrapping_add(desired as u8);
-            let d_min = if !p.has_ec && fs.dev_bad_or_evacuating(dev, &read_lock()) { 0 } else { desired };
+            let d_min = if !p.has_ec && fs.ptr_bad_or_evacuating(p.ptr, &read_lock()) { 0 } else { desired };
             ret.min_durability = u32::from(ret.min_durability).min(d_min) as u8;
         }
         ret.stripes_raising = stripes_raising == Some(true);
