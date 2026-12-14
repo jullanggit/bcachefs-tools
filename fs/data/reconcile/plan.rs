@@ -246,7 +246,7 @@ fn ptrs_to_drop<'id>(t: &TransAttempt<'_, '_>, k: &Branded<'id, BkeySC<'_, Ptrs>
 
     if u32::from(durability.total) <= want {
         let rcu = read_lock();
-        return Ok((k.where_(fs, |p| fs.dev_bad_or_evacuating(p.ptr.dev().into(), &rcu)), k.none()));
+        return Ok((k.where_(fs, |p| fs.ptr_bad_or_evacuating(*p.ptr, &rcu)), k.none()));
     }
 
     let offline = |dev: u32| dev == MEMBER_INVALID || !fs.devs_online.test(dev as usize);
@@ -270,7 +270,7 @@ fn ptrs_to_drop<'id>(t: &TransAttempt<'_, '_>, k: &Branded<'id, BkeySC<'_, Ptrs>
                 continue;
             }
 
-            let force = fs.dev_bad_or_evacuating(dev, &read_lock());
+            let force = fs.ptr_bad_or_evacuating(ptr, &read_lock());
             n.ptrs_mut(fs).nth(i).expect("a pointer of the copy's").set_cached(true);
             let d = n.key().durability(t)?;
 

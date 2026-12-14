@@ -162,6 +162,11 @@ impl StateLockWrite<'_> {
          */
         fs.flags.set(Flag::going_ro, true);
 
+        /* stop resize threads before stopping reconcile & writes as they depend on them */
+        for ca in fs.members() {
+            ca.resize_thread_stop();
+        }
+
         /*
          * Stop background kthreads that issue writes (reconcile, etc.)
          * before disabling c->writes; otherwise they can dispatch
@@ -386,4 +391,3 @@ impl OnRelease for WritesDisabled {
         READ_ONLY_EVENTS.wake();
     }
 }
-

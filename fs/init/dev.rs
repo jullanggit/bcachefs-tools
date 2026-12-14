@@ -229,6 +229,7 @@ use crate::data::dev_bio::DevBio;
 use crate::data::migrate::{dev_data_drop, dev_data_drop_by_backpointers, dev_remove_stripes,
     DevDrop};
 use crate::data::reconcile::work::ReconcileScan;
+use crate::data::resize::Resize;
 use crate::data_structures::{array_vec::ArrayVec, enum_array::{ArrayEnum, EnumArray}};
 use crate::data_structures::enum_set::EnumSet;
 use bitvec::array::BitArray;
@@ -469,6 +470,10 @@ pub struct Dev {
     pub congested_last: AtomicU64,
 
     pub io_done: PerCpu<IoCount>,
+
+    #[pin]
+    #[init(Resize::init())]
+    pub resize: Resize,
 }
 
 /// What a superblock's read into, and kept in: IO-aligned, as it's read and
@@ -1044,6 +1049,8 @@ impl StateLockWrite<'_> {
 
     fn dev_read_only(&self, ca: &Dev) {
         let fs = self.fs();
+
+        ca.resize_thread_stop();
 
         /*
          * ca out of the journal write set, once the remaining devices have free
@@ -1711,83 +1718,6 @@ impl Fs {
         state.dev_may_offline(ca, flags, err)?;
 
         state.dev_offline(ca);
-        Ok(())
-    }
-
-    pub fn dev_resize(&self, ca: &Dev, nbuckets: u64, err: &mut Printbuf) -> Result<(), BchError> {
-        let state = self.state_lock_write();
-
-        if ca.removing() {
-            return self.throw(Errcode::device_has_been_removed);
-        }
-
-        let old_nbuckets = ca.mi.get().nbuckets;
-
-        if nbuckets < old_nbuckets {
-            prt!(err, "Cannot shrink yet\n");
-            return self.throw(Errcode::EINVAL_dev_resize_shrink);
-        }
-
-        let wakeup_reconcile_pending = nbuckets > old_nbuckets;
-        let s = ReconcileScan::Pending;
-        if wakeup_reconcile_pending {
-            self.request_scan(s, false)?;
-        }
-
-        if nbuckets > u64::from(Member::NBUCKETS_MAX) {
-            prt!(err, "New device size too big ({} greater than max {})\n", nbuckets, Member::NBUCKETS_MAX);
-            return self.throw(Errcode::device_size_too_big);
-        }
-
-        let bucket_size = u64::from(ca.mi.get().bucket_size);
-        if let Some(ca) = ca.io_ref_read.tryget() {
-            let capacity = blkdev::capacity(ca.bdev());
-            if capacity < bucket_size * nbuckets {
-                prt!(err, "New size {} larger than device size {}\n", bucket_size * nbuckets, capacity);
-                return self.throw(Errcode::device_size_too_small);
-            }
-        }
-
-        ca.buckets_resize(&state, nbuckets)
-            .inspect_err(|e| prt!(err, "buckets_resize() error: {}\n", e))?;
-
-        /*
-         * The new range comes into the alloc btree as holes - free buckets - and
-         * may hold a backup superblock that was past the old end. It has to be
-         * marked before the range goes into freespace, and marking needs
-         * nbuckets to cover it (the alloc trigger refuses buckets past the end).
-         * So mark with freespace not initialized, as device add does: the alloc
-         * trigger doesn't expect the new range in freespace yet, and the
-         * allocator steers clear of superblock buckets (is_superblock_bucket()).
-         * dev_freespace_init() sets it again; after a crash, mount
-         * initializes freespace for the whole device.
-         */
-        let freespace_initialized = ca.mi.get().freespace_initialized;
-
-        {
-            let mut sb = self.sb_lock();
-            let m = sb.fs_member_mut(ca.dev_idx.into());
-            m.nbuckets = nbuckets.into();
-            m.set_freespace_initialized(false);
-
-            self.write_super(&mut sb);
-        }
-
-        self.trans_mark_dev_sb(ca, UpdateTriggerFlags::TRANSACTIONAL)
-            .inspect_err(|e| prt!(err, "trans_mark_dev_sb() error: {}\n", e))?;
-
-        if freespace_initialized {
-            ca.resize_alloc(old_nbuckets, nbuckets)
-                .inspect_err(|e| prt!(err, "resize_alloc() error: {}\n", e))?;
-
-            self.write_super(&mut self.sb_lock());
-        }
-
-        recalc_capacity(self);
-
-        if wakeup_reconcile_pending {
-            self.request_scan(s, true)?;
-        }
         Ok(())
     }
 

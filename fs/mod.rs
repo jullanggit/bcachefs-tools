@@ -257,6 +257,7 @@ pub mod data {
     pub mod reconcile;
     pub mod reflink;
     pub mod reflink_format;
+    pub mod resize;
     pub mod scrub_journal;
     pub mod update;
     pub mod update_feasible;

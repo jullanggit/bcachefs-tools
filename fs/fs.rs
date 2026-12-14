@@ -20,6 +20,7 @@ use crate::posix::{logged_ops::FsLoggedOps, quota::Quotas};
 use crate::sb::members_format::MEMBERS_MAX;
 use crate::snapshots::{FsSnapshots, subvolume::SubvolInum};
 use crate::util::clock::IoClock;
+use crate::util::sleep::sleep_until;
 #[cfg(kernel)]
 use crate::vfs::FsVfs;
 #[cfg(kernel)]
@@ -64,6 +65,7 @@ use core::ptr::NonNull;
 use core::sync::atomic::Ordering::Relaxed;
 pub use crate::sb::members::DevRef;
 use core::sync::atomic::{AtomicI64, AtomicU16, AtomicU32, AtomicUsize};
+use bcachefs_futex::{HZ, Sleep};
 use bitvec::array::BitArray;
 use cstruct_macros::{stable_enum, Init, Late, MaybeZeroable, TypeInfo};
 use pin_init::pin_data;
@@ -592,6 +594,26 @@ impl Fs {
 
     pub fn state_lock_write(&self) -> StateLockWrite<'_> {
         StateLockWrite { fs: self, _guard: self.state_lock.write() }
+    }
+
+    pub fn state_lock_try_write(&self) -> Option<StateLockWrite<'_>> {
+        Some(StateLockWrite { fs: self, _guard: self.state_lock.try_lock()? })
+    }
+
+    pub fn state_lock_write_unless(&self, stop: impl Fn() -> bool) -> Option<StateLockWrite<'_>> {
+        let mut delay = 1;
+        loop {
+            if stop() {
+                return None;
+            }
+
+            if let Some(state) = self.state_lock_try_write() {
+                return Some(state);
+            }
+
+            let _ = sleep_until(Sleep::IDLE.freezable().timeout(delay), || None::<()>);
+            delay = (delay * 2).min(HZ / 10);
+        }
     }
 
     #[track_caller]

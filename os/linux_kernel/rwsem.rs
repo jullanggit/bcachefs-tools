@@ -4,7 +4,7 @@
 //! lockdep class is a macro: shim.c's rust_init_rwsem().
 
 use crate::c;
-use crate::locking::{RawLock, RawLockBase, RawReadLock, RawRwLock, RawTryReadLock};
+use crate::locking::{RawLock, RawLockBase, RawReadLock, RawRwLock, RawTryReadLock, RawTryLock};
 use crate::os::lockdep::{self, LockClass};
 use crate::util::ffi::Opaque;
 use core::convert::Infallible;
@@ -55,6 +55,12 @@ impl RawTryReadLock for RwSem {
     fn try_lock_read(&self) -> Option<()> {
         (unsafe { c::down_read_trylock(self.as_ptr().cast()) } != 0).then_some(())
     }
+}
+
+impl RawTryLock for RwSem {
+    fn try_lock(&self) -> Option<()> {
+         (unsafe { c::down_write_trylock(self.as_ptr().cast()) } != 0).then_some(())
+     }
 }
 
 impl RawRwLock for RwSem {

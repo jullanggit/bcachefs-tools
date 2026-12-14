@@ -94,7 +94,7 @@ fn needs_reconcile(t: &TransAttempt<'_, '_>, k: BkeySC<'_, Ptrs>, opts: &IoOpts)
             let evacuating = if stripe {
                 fs.dev_durability(dev, &rcu) == 0
             } else {
-                fs.dev_bad_or_evacuating(dev, &rcu) && !p.has_ec
+                fs.ptr_bad_or_evacuating(p.ptr, &rcu) && !p.has_ec
             };
 
             if !poisoned && !btree && !p.ptr.cached() {

@@ -5,6 +5,7 @@ use core::sync::atomic::Ordering::Relaxed;
 use crate::alloc::{disk_groups, disk_groups_format::DiskLabel};
 use crate::btree::bkey::{BkeySC, BkeyV, POS_MIN, ValidateFlags};
 use crate::btree::iter::{BtreeIter, BtreeIterFlags, BtreeNodeIter};
+use crate::data::extents_format::ExtentPtr;
 use crate::os::kernel::BDEVNAME_SIZE;
 use crate::data::ptrs::{BkeyVPtrs, Ptrs};
 use crate::data_structures::enum_array::{ArrayEnum, EnumArray};
@@ -82,6 +83,7 @@ pub struct DevIdentity {
 pub struct MemberCpu {
     pub nbuckets: u64, /* device size */
     pub nbuckets_minus_first: u64,
+    pub target_nbuckets: u64, /* target device size */
     pub first_bucket: u16, /* index of first bucket used */
     pub bucket_size: u16, /* sectors */
     pub failure_domain: u16,
@@ -630,6 +632,10 @@ impl Member {
         MemberCpu {
             nbuckets,
             nbuckets_minus_first:   nbuckets.wrapping_sub(first_bucket.into()),
+            target_nbuckets: match self.target_nbuckets.get() {
+                0 => nbuckets, // default zero-initialized target_nbuckets
+                other => other
+            },
             first_bucket,
             bucket_size:            self.bucket_size.get(),
             failure_domain:         0,
@@ -1420,10 +1426,11 @@ impl Fs {
         dev != MEMBER_INVALID && self.devs_rotational.test(dev as usize)
     }
 
-    /// Whether @dev is missing, or being evacuated.
-    pub fn dev_bad_or_evacuating(&self, dev: u32, rcu: &ReadGuard) -> bool {
-        self.dev_rcu(dev, rcu).is_none_or(|ca| {
-            ca.mi.get().state == MemberState::evacuating
+    /// Whether @ptr is pointing to a missing, evacuating, or shrinking region/device
+    pub fn ptr_bad_or_evacuating(&self, ptr: ExtentPtr, rcu: &ReadGuard) -> bool {
+        self.dev_rcu(ptr.dev() as u32, rcu).is_none_or(|ca| {
+            let mi = ca.mi.get();
+            mi.state == MemberState::evacuating || ptr.offset() >= mi.target_nbuckets * mi.bucket_size as u64
         })
     }
 }
