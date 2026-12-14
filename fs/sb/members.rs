@@ -82,6 +82,7 @@ pub struct DevIdentity {
 pub struct MemberCpu {
     pub nbuckets: u64, /* device size */
     pub nbuckets_minus_first: u64,
+    pub target_nbuckets: u64, /* target device size */
     pub first_bucket: u16, /* index of first bucket used */
     pub bucket_size: u16, /* sectors */
     pub failure_domain: u16,
@@ -630,6 +631,7 @@ impl Member {
         MemberCpu {
             nbuckets,
             nbuckets_minus_first:   nbuckets.wrapping_sub(first_bucket.into()),
+            target_nbuckets:        self.target_nbuckets.get(),
             first_bucket,
             bucket_size:            self.bucket_size.get(),
             failure_domain:         0,
