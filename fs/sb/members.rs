@@ -631,7 +631,10 @@ impl Member {
         MemberCpu {
             nbuckets,
             nbuckets_minus_first:   nbuckets.wrapping_sub(first_bucket.into()),
-            target_nbuckets:        self.target_nbuckets.get(),
+            target_nbuckets: match self.target_nbuckets.get() {
+                0 => nbuckets, // default zero-initialized target_nbuckets
+                other => other
+            },
             first_bucket,
             bucket_size:            self.bucket_size.get(),
             failure_domain:         0,
