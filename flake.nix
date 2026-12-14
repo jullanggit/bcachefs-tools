@@ -247,16 +247,17 @@
             packages = with pkgs; [
               bear
               rust-bindgen
-              cargo-audit
-              cargo-outdated
+              # cargo-audit
+              # cargo-outdated
               clang-tools
-              charon.packages.${system}.default
+              # charon.packages.${system}.default
               (rust-bin.stable.latest.minimal.override {
                 extensions = [
                   "rust-analyzer"
                   "rust-src"
                 ];
               })
+              pkg-config
             ];
           };
 
