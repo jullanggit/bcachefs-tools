@@ -5,6 +5,7 @@ use core::sync::atomic::Ordering::Relaxed;
 use crate::alloc::{disk_groups, disk_groups_format::DiskLabel};
 use crate::btree::bkey::{BkeySC, BkeyV, POS_MIN, ValidateFlags};
 use crate::btree::iter::{BtreeIter, BtreeIterFlags, BtreeNodeIter};
+use crate::data::extents_format::ExtentPtr;
 use crate::os::kernel::BDEVNAME_SIZE;
 use crate::data::ptrs::{BkeyVPtrs, Ptrs};
 use crate::data_structures::enum_array::{ArrayEnum, EnumArray};
@@ -1425,10 +1426,11 @@ impl Fs {
         dev != MEMBER_INVALID && self.devs_rotational.test(dev as usize)
     }
 
-    /// Whether @dev is missing, or being evacuated.
-    pub fn dev_bad_or_evacuating(&self, dev: u32, rcu: &ReadGuard) -> bool {
-        self.dev_rcu(dev, rcu).is_none_or(|ca| {
-            ca.mi.get().state == MemberState::evacuating
+    /// Whether @ptr is pointing to a missing, evacuating, or shrinking region/device
+    pub fn ptr_bad_or_evacuating(&self, ptr: ExtentPtr, rcu: &ReadGuard) -> bool {
+        self.dev_rcu(ptr.dev() as u32, rcu).is_none_or(|ca| {
+            let mi = ca.mi.get();
+            mi.state == MemberState::evacuating || ptr.offset() >= mi.target_nbuckets * mi.bucket_size as u64
         })
     }
 }
