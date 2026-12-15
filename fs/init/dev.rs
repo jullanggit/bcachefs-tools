@@ -229,6 +229,7 @@ use crate::data::dev_bio::DevBio;
 use crate::data::migrate::{dev_data_drop, dev_data_drop_by_backpointers, dev_remove_stripes,
     DevDrop};
 use crate::data::reconcile::work::ReconcileScan;
+use crate::data::resize::Resize;
 use crate::data_structures::{array_vec::ArrayVec, enum_array::{ArrayEnum, EnumArray}};
 use crate::data_structures::enum_set::EnumSet;
 use bitvec::array::BitArray;
@@ -469,6 +470,10 @@ pub struct Dev {
     pub congested_last: AtomicU64,
 
     pub io_done: PerCpu<IoCount>,
+
+    #[pin]
+    #[init(Resize::init())]
+    pub resize: Resize,
 }
 
 /// What a superblock's read into, and kept in: IO-aligned, as it's read and
