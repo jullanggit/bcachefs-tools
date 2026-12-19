@@ -378,7 +378,7 @@ pub struct ResizeCli {
     size: Option<String>,
 
     /// Experimental: allow shrinking the device. This may lead to data loss. This argument will be
-    /// removed once stabilized.
+    /// removed once shrinking is stabilized.
     #[arg(long, default_value = "false")]
     shrink: bool,
 }

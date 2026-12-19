@@ -3,7 +3,7 @@
 //! RwSem, for userspace: parking_lot's RawRwLock - one word, so an unlocked
 //! one may be moved, where a copy of a pthread rwlock isn't one.
 
-use crate::locking::{RawLock, RawLockBase, RawReadLock, RawRwLock, RawTryReadLock};
+use crate::locking::{RawLock, RawLockBase, RawReadLock, RawRwLock, RawTryReadLock, RawTryLock};
 use crate::os::lockdep::LockClass;
 use core::convert::Infallible;
 use core::ffi::CStr;
@@ -47,6 +47,12 @@ impl RawReadLock for RwSem {
 impl RawTryReadLock for RwSem {
     fn try_lock_read(&self) -> Option<()> {
         self.0.try_lock_shared().then_some(())
+    }
+}
+
+impl RawTryLock for RwSem {
+    fn try_lock(&self) -> Option<()> {
+        self.0.try_lock_exclusive().then_some(())
     }
 }
 

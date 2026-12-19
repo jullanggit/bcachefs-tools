@@ -373,7 +373,7 @@ xmacro! {
         (EINVAL, EINVAL_fsck_online_bad_passes, 308),
         (EINVAL, EINVAL_fsck_online_bad_flags, 309),
         (EINVAL, EINVAL_journal_replay_key_bad_btree_depth, 310),
-        (EINVAL, EINVAL_dev_resize_shrink, 311),
+        // 311, EINVAL_dev_resize_shrink: retired, shrink is supported now - never reused
         (EINVAL, EINVAL_missing_new_extent_overwrite, 312),
         (EINVAL, EINVAL_block_size_needs_thp, 314),
         (EINVAL, EINVAL_utf8_load_failed, 315),
@@ -848,6 +848,7 @@ xmacro! {
         (ESTALE, ESTALE_subvolume_revoked, 853),
         (ENOMEM, ENOMEM_stripe_repair_task, 854),
         (EINVAL, EINVAL_opt_value_invalid, 855),
+        (EINVAL, EINVAL_dev_resize_on_mount, 856),
     }
 }
 
