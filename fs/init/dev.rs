@@ -1050,6 +1050,8 @@ impl StateLockWrite<'_> {
     fn dev_read_only(&self, ca: &Dev) {
         let fs = self.fs();
 
+        ca.resize_thread_stop();
+
         /*
          * ca out of the journal write set, once the remaining devices have free
          * journal space - pushing reclaim till they do. Otherwise, if ca held

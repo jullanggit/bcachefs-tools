@@ -64,6 +64,7 @@ impl Dev {
     }
 }
 
+// May not block on StateLockWrite, as it could otherwise deadlock with device/fs going read-only
 fn resize_thread(ca: &Dev, thread: &Daemon) {
     todo!()
 }
