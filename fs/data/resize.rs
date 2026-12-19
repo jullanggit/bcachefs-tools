@@ -7,6 +7,7 @@ use crate::{
 };
 use cstruct_macros::{MaybeZeroable, Init, Late, TypeInfo};
 use pin_init::pin_data;
+use core::num::Wrapping;
 
 #[pin_data]
 #[derive(MaybeZeroable, TypeInfo, Init, Late)]
@@ -23,7 +24,7 @@ pub struct Resize {
 
 #[derive(Default)]
 pub struct ResizeState {
-    seq: u64,
+    seq: Wrapping<u64>,
     status: ResizeStatus
 }
 
@@ -51,6 +52,15 @@ impl Dev {
             move || { let _ = resize_thread(&ca, &ca.resize.thread); }
         );
         Ok(fs.log().err_msg(ret, message!("creating resize thread"))?)
+    }
+    pub fn resize_thread_stop(&self) {
+        {
+            let mut state = self.resize.state.lock();
+            state.seq += 1;
+            state.status = ResizeStatus::Done(Err(Errno::EINTR.into()))
+        }
+        self.resize.thread.stop();
+        self.resize.done.wake();
     }
 }
 
